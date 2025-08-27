@@ -108,6 +108,10 @@ resource "datadog_integration_aws_account" "integration" {
   traces_config {
     xray_services {}
   }
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 module "kinesis" {
