@@ -4,6 +4,32 @@ variable "datadog_aws_account_id" {
   default     = "464622532012"
 }
 
+variable "policies" {
+  type        = list(string)
+  description = <<-EOT
+    List of Datadog's names for AWS IAM policies names to apply to the role.
+    Valid options are "core-integration", "full-integration", "resource-collection", "CSPM", "SecurityAudit", "everything".
+    "CSPM" is for Cloud Security Posture Management, which also requires "full-integration".
+    "SecurityAudit" is for the AWS-managed `SecurityAudit` Policy.
+    "everything" means all permissions for offerings.
+    EOT
+  validation {
+    condition = alltrue([
+      for policy in var.policies :
+      contains([
+        "core-integration",
+        "full-integration",
+        "resource-collection",
+        "CSPM",
+        "SecurityAudit",
+        "everything"
+      ], policy)
+    ])
+    error_message = "Invalid policy. Valid options are: core-integration, full-integration, resource-collection, CSPM, SecurityAudit, everything."
+  }
+  default = []
+}
+
 variable "enable_kinesis" {
   type        = bool
   description = "Enable Kinesis integration"
@@ -34,8 +60,11 @@ variable "integrations" {
 }
 
 variable "filter_tags" {
-  type        = list(string)
-  description = "An array of EC2 tags (in the form `key:value`) that defines a filter that Datadog use when collecting metrics from EC2. Wildcards, such as ? (for single characters) and * (for multiple characters) can also be used"
+  type = list(object({
+    namespace = string
+    tags      = list(string)
+  }))
+  description = "A list of objects containing namespace and tags to filter metrics collection. Each object should have a namespace and a list of tags in the form `key:value`."
   default     = null
 }
 
@@ -75,8 +104,44 @@ variable "metrics_collection_enabled" {
   description = "Whether Datadog collects metrics for this AWS account."
 }
 
+variable "metrics_automute_enabled" {
+  type        = bool
+  default     = true
+  description = "Enable EC2 automute for AWS metrics."
+}
+
+variable "metrics_collect_cloudwatch_alarms" {
+  type        = bool
+  default     = false
+  description = "Enable CloudWatch alarms collection."
+}
+
+variable "metrics_collect_custom_metrics" {
+  type        = bool
+  default     = false
+  description = "Enable custom metrics collection."
+}
+
+variable "namespace_filters_include_only" {
+  type        = list(string)
+  default     = null
+  description = "Include only these namespaces for metrics collection. Mutually exclusive with namespace_filters_exclude_only. Use 'datadog_integration_aws_available_namespaces' data source to discover available values."
+}
+
+variable "namespace_filters_exclude_only" {
+  type        = list(string)
+  default     = null
+  description = "Exclude only these namespaces from metrics collection. Mutually exclusive with namespace_filters_include_only. If not set and include_only is not set, the provider defaults to excluding [\"AWS/SQS\", \"AWS/ElasticMapReduce\"] if the namespace_filters block is active. Use 'datadog_integration_aws_available_namespaces' data source to discover available values."
+}
+
 variable "resource_collection_enabled" {
   type        = bool
   default     = null
   description = "Whether Datadog collects a standard set of resources from your AWS account."
+}
+
+variable "extended_resource_collection_enabled" {
+  type        = bool
+  description = "Whether Datadog collects additional attributes and configuration information about the resources in your AWS account. Required for `cspm_resource_collection_enabled`."
+  default     = true
 }
